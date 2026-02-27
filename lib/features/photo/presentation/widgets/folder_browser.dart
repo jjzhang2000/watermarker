@@ -166,7 +166,71 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
       } else if (allFolders.isNotEmpty) {
         _selectFolder(allFolders[allFolders.length - 1]);
       }
+    } else if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      if (selectedFolder != null) {
+        final expanded = ref.read(expandedFoldersProvider);
+        if (!expanded.contains(selectedFolder)) {
+          final subFolders = getSubFolders(selectedFolder);
+          if (subFolders.isNotEmpty) {
+            _toggleExpand(selectedFolder);
+          }
+        } else {
+          final subFolders = getSubFolders(selectedFolder);
+          if (subFolders.isNotEmpty) {
+            final newAllFolders = _getAllVisibleFolders();
+            final newIndex = newAllFolders.indexOf(selectedFolder);
+            if (newIndex >= 0 && newIndex < newAllFolders.length - 1) {
+              _selectFolder(newAllFolders[newIndex + 1]);
+            }
+          }
+        }
+      }
+    } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      if (selectedFolder != null) {
+        final expanded = ref.read(expandedFoldersProvider);
+        if (expanded.contains(selectedFolder)) {
+          _toggleExpand(selectedFolder);
+        } else {
+          final parentPath = _findParentFolder(selectedFolder);
+          if (parentPath != null) {
+            _selectFolder(parentPath);
+          }
+        }
+      }
     }
+  }
+
+  String? _findParentFolder(String folderPath) {
+    final expanded = ref.read(expandedFoldersProvider);
+    final customFolders = ref.read(customFoldersProvider);
+
+    final rootFolders = <String?>[
+      _defaultFolder,
+      ...customFolders,
+    ].whereType<String>().toList();
+
+    String? findParent(String current, String target) {
+      if (current == target) return null;
+
+      final subFolders = getSubFolders(current);
+      for (final sub in subFolders) {
+        if (sub.path == target) {
+          return current;
+        }
+        if (expanded.contains(sub.path)) {
+          final result = findParent(sub.path, target);
+          if (result != null) return result;
+        }
+      }
+      return null;
+    }
+
+    for (final root in rootFolders) {
+      if (root == folderPath) continue;
+      final result = findParent(root, folderPath);
+      if (result != null) return result;
+    }
+    return null;
   }
 
   @override

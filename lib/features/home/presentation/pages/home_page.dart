@@ -23,24 +23,13 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       body: Row(
         children: [
-          SizedBox(
-            width: 250,
-            child: const FolderBrowser(),
-          ),
+          SizedBox(width: 250, child: const FolderBrowser()),
           Expanded(
             child: Column(
               children: [
-                SizedBox(
-                  height: 120,
-                  child: const PhotoThumbnailBar(),
-                ),
-                const Expanded(
-                  child: PhotoPreview(),
-                ),
-                SizedBox(
-                  height: 64,
-                  child: const ActionBar(),
-                ),
+                SizedBox(height: 120, child: const PhotoThumbnailBar()),
+                const Expanded(child: PhotoPreview()),
+                SizedBox(height: 64, child: const ActionBar()),
               ],
             ),
           ),
@@ -51,25 +40,16 @@ class HomePage extends StatelessWidget {
 
   Widget _buildMobileLayout(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Photo Watermarker'),
-      ),
+      appBar: AppBar(title: const Text('Photo Watermarker')),
       body: const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.devices,
-              size: 64,
-              color: Colors.grey,
-            ),
+            Icon(Icons.devices, size: 64, color: Colors.grey),
             SizedBox(height: 16),
             Text(
               '请使用平板或桌面设备',
-              style: TextStyle(
-                fontSize: 18,
-                color: Colors.grey,
-              ),
+              style: TextStyle(fontSize: 18, color: Colors.grey),
             ),
           ],
         ),
