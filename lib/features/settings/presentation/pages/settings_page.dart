@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -9,6 +9,10 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('设置'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.go('/'),
+        ),
       ),
       body: ListView(
         children: [
@@ -17,18 +21,14 @@ class SettingsPage extends StatelessWidget {
             title: const Text('主题'),
             subtitle: const Text('跟随系统'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              
-            },
+            onTap: () {},
           ),
           ListTile(
             leading: const Icon(Icons.image),
             title: const Text('导出质量'),
             subtitle: const Text('高质量'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              
-            },
+            onTap: () {},
           ),
           const Divider(),
           ListTile(
@@ -36,9 +36,7 @@ class SettingsPage extends StatelessWidget {
             title: const Text('关于'),
             subtitle: const Text('版本 1.0.0'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              
-            },
+            onTap: () {},
           ),
         ],
       ),

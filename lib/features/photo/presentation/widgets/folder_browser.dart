@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_picker/file_picker.dart';
 
 final selectedFolderProvider = StateProvider<String?>((ref) => null);
 
@@ -10,13 +11,28 @@ final photosInFolderProvider = StateProvider<List<File>>((ref) {
 
 final selectedPhotoIndexProvider = StateProvider<int>((ref) => -1);
 
+final customFoldersProvider = StateProvider<List<String>>((ref) => []);
+
+String? getDefaultPicturesFolder() {
+  final home =
+      Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+  if (home == null) return null;
+
+  if (Platform.isWindows) {
+    return '$home\\Pictures';
+  } else if (Platform.isMacOS) {
+    return '$home/Pictures';
+  } else if (Platform.isLinux) {
+    return '$home/Pictures';
+  }
+  return null;
+}
+
 class FolderBrowser extends ConsumerWidget {
   const FolderBrowser({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selectedFolder = ref.watch(selectedFolderProvider);
-
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -29,11 +45,8 @@ class FolderBrowser extends ConsumerWidget {
         children: [
           _buildHeader(context),
           const Divider(height: 1),
-          Expanded(
-            child: selectedFolder == null
-                ? _buildEmptyState(context)
-                : _buildFolderInfo(context, ref, selectedFolder),
-          ),
+          Expanded(child: _buildFolderList(context, ref)),
+          _buildAddButton(context, ref),
         ],
       ),
     );
@@ -61,6 +74,72 @@ class FolderBrowser extends ConsumerWidget {
     );
   }
 
+  Widget _buildFolderList(BuildContext context, WidgetRef ref) {
+    final defaultFolder = getDefaultPicturesFolder();
+    final customFolders = ref.watch(customFoldersProvider);
+    final selectedFolder = ref.watch(selectedFolderProvider);
+
+    final allFolders = <String?>[
+      defaultFolder,
+      ...customFolders,
+    ].whereType<String>().toList();
+
+    if (allFolders.isEmpty) {
+      return _buildEmptyState(context);
+    }
+
+    return ListView.builder(
+      itemCount: allFolders.length,
+      itemBuilder: (context, index) {
+        final folder = allFolders[index];
+        final isSelected = selectedFolder == folder;
+        final isDefault = folder == defaultFolder;
+
+        return _buildFolderItem(context, ref, folder, isSelected, isDefault);
+      },
+    );
+  }
+
+  Widget _buildFolderItem(
+    BuildContext context,
+    WidgetRef ref,
+    String folderPath,
+    bool isSelected,
+    bool isDefault,
+  ) {
+    final directory = Directory(folderPath);
+    final folderName = directory.path.split(Platform.pathSeparator).last;
+    final exists = directory.existsSync();
+
+    return ListTile(
+      leading: Icon(
+        isDefault ? Icons.folder_special : Icons.folder,
+        color: isSelected
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.outline,
+      ),
+      title: Text(
+        folderName,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+        ),
+      ),
+      subtitle: Text(
+        exists ? '点击查看照片' : '文件夹不存在',
+        style: TextStyle(
+          color: exists
+              ? Theme.of(context).colorScheme.outline
+              : Theme.of(context).colorScheme.error,
+          fontSize: 12,
+        ),
+      ),
+      selected: isSelected,
+      dense: true,
+      onTap: () => _selectFolder(context, ref, folderPath),
+    );
+  }
+
   Widget _buildEmptyState(BuildContext context) {
     return Center(
       child: Column(
@@ -73,147 +152,53 @@ class FolderBrowser extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            '选择照片文件夹',
+            '没有可用的文件夹',
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               color: Theme.of(context).colorScheme.outline,
             ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () => _pickFolder(context),
-            icon: const Icon(Icons.folder),
-            label: const Text('浏览...'),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFolderInfo(
-    BuildContext context,
-    WidgetRef ref,
-    String folderPath,
-  ) {
-    final photos = ref.watch(photosInFolderProvider);
+  Widget _buildAddButton(BuildContext context, WidgetRef ref) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      alignment: Alignment.centerRight,
+      child: FloatingActionButton.small(
+        onPressed: () => _pickFolder(context, ref),
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  void _selectFolder(BuildContext context, WidgetRef ref, String folderPath) {
     final directory = Directory(folderPath);
-    final folderName = directory.path.split(Platform.pathSeparator).last;
+    if (!directory.existsSync()) return;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Theme.of(
-              context,
-            ).colorScheme.primaryContainer.withValues(alpha: 0.3),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.folder,
-                size: 18,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  folderName,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Text(
-                '${photos.length} 张照片',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: photos.isEmpty
-              ? Center(
-                  child: Text(
-                    '文件夹中没有照片',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  itemCount: photos.length,
-                  itemBuilder: (context, index) {
-                    return _buildPhotoListItem(context, ref, photos, index);
-                  },
-                ),
-        ),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: OutlinedButton.icon(
-            onPressed: () => _pickFolder(context),
-            icon: const Icon(Icons.folder_open, size: 18),
-            label: const Text('更换文件夹'),
-          ),
-        ),
-      ],
-    );
+    final imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
+    final photos = directory.listSync().whereType<File>().where((file) {
+      final ext = file.path.toLowerCase();
+      return imageExtensions.any((e) => ext.endsWith(e));
+    }).toList();
+
+    ref.read(selectedFolderProvider.notifier).state = folderPath;
+    ref.read(photosInFolderProvider.notifier).state = photos;
+    ref.read(selectedPhotoIndexProvider.notifier).state = -1;
   }
 
-  Widget _buildPhotoListItem(
-    BuildContext context,
-    WidgetRef ref,
-    List<File> photos,
-    int index,
-  ) {
-    final selectedIndex = ref.watch(selectedPhotoIndexProvider);
-    final isSelected = selectedIndex == index;
-    final file = photos[index];
-    final fileName = file.path.split(Platform.pathSeparator).last;
-
-    return ListTile(
-      leading: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(8),
-          border: isSelected
-              ? Border.all(
-                  color: Theme.of(context).colorScheme.primary,
-                  width: 2,
-                )
-              : null,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: Image.file(
-            file,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Icon(
-              Icons.broken_image_outlined,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-          ),
-        ),
-      ),
-      title: Text(
-        fileName,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      selected: isSelected,
-      dense: true,
-      onTap: () {
-        ref.read(selectedPhotoIndexProvider.notifier).state = index;
-      },
-    );
+  Future<void> _pickFolder(BuildContext context, WidgetRef ref) async {
+    final result = await FilePicker.platform.getDirectoryPath();
+    if (result != null && context.mounted) {
+      final customFolders = ref.read(customFoldersProvider);
+      if (!customFolders.contains(result)) {
+        ref.read(customFoldersProvider.notifier).state = [
+          ...customFolders,
+          result,
+        ];
+      }
+      _selectFolder(context, ref, result);
+    }
   }
-
-  Future<void> _pickFolder(BuildContext context) async {}
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:photo_watermarker/features/photo/presentation/widgets/folder_browser.dart';
 import 'package:photo_watermarker/features/photo/presentation/widgets/photo_thumbnail_bar.dart';
 import 'package:photo_watermarker/features/photo/presentation/widgets/photo_preview.dart';
@@ -22,7 +21,6 @@ class HomePage extends StatelessWidget {
 
   Widget _buildDesktopLayout(BuildContext context) {
     return Scaffold(
-      appBar: _buildAppBar(context),
       body: Row(
         children: [
           SizedBox(
@@ -53,7 +51,9 @@ class HomePage extends StatelessWidget {
 
   Widget _buildMobileLayout(BuildContext context) {
     return Scaffold(
-      appBar: _buildAppBar(context),
+      appBar: AppBar(
+        title: const Text('Photo Watermarker'),
+      ),
       body: const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -74,18 +74,6 @@ class HomePage extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  PreferredSizeWidget _buildAppBar(BuildContext context) {
-    return AppBar(
-      title: const Text('Photo Watermarker'),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.settings),
-          onPressed: () => context.go('/settings'),
-        ),
-      ],
     );
   }
 }

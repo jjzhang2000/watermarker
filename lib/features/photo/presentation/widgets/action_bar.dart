@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class ActionBar extends StatelessWidget {
   const ActionBar({super.key});
@@ -22,6 +23,8 @@ class ActionBar extends StatelessWidget {
           _buildWatermarkButton(context),
           const SizedBox(width: 12),
           _buildSaveButton(context),
+          const SizedBox(width: 12),
+          _buildSettingsButton(context),
         ],
       ),
     );
@@ -77,6 +80,14 @@ class ActionBar extends StatelessWidget {
       onPressed: null,
       icon: const Icon(Icons.save_outlined, size: 18),
       label: const Text('保存'),
+    );
+  }
+
+  Widget _buildSettingsButton(BuildContext context) {
+    return IconButton(
+      onPressed: () => context.go('/settings'),
+      icon: const Icon(Icons.settings_outlined),
+      tooltip: '设置',
     );
   }
 }
