@@ -18,7 +18,7 @@ class PhotoPreview extends ConsumerWidget {
     final selectedPhoto = photos[selectedIndex];
 
     return Container(
-      color: Theme.of(context).colorScheme.surface,
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Column(
         children: [
           Expanded(
@@ -43,7 +43,7 @@ class PhotoPreview extends ConsumerWidget {
 
   Widget _buildEmptyState(BuildContext context) {
     return Container(
-      color: Theme.of(context).colorScheme.surface,
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -91,7 +91,7 @@ class PhotoPreview extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
