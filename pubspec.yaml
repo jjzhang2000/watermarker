@@ -19,6 +19,7 @@ dependencies:
   go_router: ^15.1.2
   file_picker: ^10.3.10
   image: ^4.5.3
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:

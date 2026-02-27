@@ -15,17 +15,41 @@ final customFoldersProvider = StateProvider<List<String>>((ref) => []);
 
 final expandedFoldersProvider = StateProvider<Set<String>>((ref) => {});
 
-String? getDefaultPicturesFolder() {
+Future<String?> getDefaultPicturesFolder() async {
+  if (Platform.isWindows) {
+    final result = await Process.run('powershell', [
+      '-Command',
+      "[Environment]::GetFolderPath('MyPictures')",
+    ]);
+    if (result.exitCode == 0) {
+      final path = (result.stdout as String).trim();
+      if (path.isNotEmpty && Directory(path).existsSync()) {
+        return path;
+      }
+    }
+  }
+
   final home =
       Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
   if (home == null) return null;
 
+  String picturesPath;
   if (Platform.isWindows) {
-    return '$home\\Pictures';
+    picturesPath = '$home\\Pictures';
   } else if (Platform.isMacOS) {
-    return '$home/Pictures';
+    picturesPath = '$home/Pictures';
   } else if (Platform.isLinux) {
-    return '$home/Pictures';
+    final xdgPictures = Platform.environment['XDG_PICTURES_DIR'];
+    if (xdgPictures != null && Directory(xdgPictures).existsSync()) {
+      return xdgPictures;
+    }
+    picturesPath = '$home/Pictures';
+  } else {
+    return null;
+  }
+
+  if (Directory(picturesPath).existsSync()) {
+    return picturesPath;
   }
   return null;
 }
@@ -50,11 +74,35 @@ List<File> getJpgFiles(String folderPath) {
   }).toList();
 }
 
-class FolderBrowser extends ConsumerWidget {
+class FolderBrowser extends ConsumerStatefulWidget {
   const FolderBrowser({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FolderBrowser> createState() => _FolderBrowserState();
+}
+
+class _FolderBrowserState extends ConsumerState<FolderBrowser> {
+  String? _defaultFolder;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDefaultFolder();
+  }
+
+  Future<void> _loadDefaultFolder() async {
+    final folder = await getDefaultPicturesFolder();
+    if (mounted) {
+      setState(() {
+        _defaultFolder = folder;
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -65,19 +113,22 @@ class FolderBrowser extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: _buildFolderTree(context, ref)),
-          _buildAddButton(context, ref),
+          Expanded(child: _buildFolderTree(context)),
+          _buildAddButton(context),
         ],
       ),
     );
   }
 
-  Widget _buildFolderTree(BuildContext context, WidgetRef ref) {
-    final defaultFolder = getDefaultPicturesFolder();
+  Widget _buildFolderTree(BuildContext context) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     final customFolders = ref.watch(customFoldersProvider);
 
     final rootFolders = <String?>[
-      defaultFolder,
+      _defaultFolder,
       ...customFolders,
     ].whereType<String>().toList();
 
@@ -88,20 +139,13 @@ class FolderBrowser extends ConsumerWidget {
     return ListView.builder(
       itemCount: rootFolders.length,
       itemBuilder: (context, index) {
-        return _buildFolderItem(
-          context,
-          ref,
-          rootFolders[index],
-          0,
-          isRoot: true,
-        );
+        return _buildFolderItem(context, rootFolders[index], 0, isRoot: true);
       },
     );
   }
 
   Widget _buildFolderItem(
     BuildContext context,
-    WidgetRef ref,
     String folderPath,
     int depth, {
     bool isRoot = false,
@@ -112,9 +156,7 @@ class FolderBrowser extends ConsumerWidget {
     final isSelected = selectedFolder == folderPath;
 
     final directory = Directory(folderPath);
-    final folderName = isRoot
-        ? directory.path.split(Platform.pathSeparator).last
-        : directory.path.split(Platform.pathSeparator).last;
+    final folderName = directory.path.split(Platform.pathSeparator).last;
     final exists = directory.existsSync();
 
     final subFolders = exists
@@ -126,7 +168,7 @@ class FolderBrowser extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         InkWell(
-          onTap: () => _selectFolder(context, ref, folderPath),
+          onTap: () => _selectFolder(folderPath),
           child: Padding(
             padding: EdgeInsets.only(left: 8.0 + depth * 16.0, right: 8.0),
             child: Row(
@@ -146,7 +188,7 @@ class FolderBrowser extends ConsumerWidget {
                                 : Icons.keyboard_arrow_right,
                             size: 20,
                           ),
-                          onPressed: () => _toggleExpand(ref, folderPath),
+                          onPressed: () => _toggleExpand(folderPath),
                         )
                       : null,
                 ),
@@ -179,7 +221,7 @@ class FolderBrowser extends ConsumerWidget {
         ),
         if (isExpanded)
           ...subFolders.map((subFolder) {
-            return _buildFolderItem(context, ref, subFolder.path, depth + 1);
+            return _buildFolderItem(context, subFolder.path, depth + 1);
           }),
       ],
     );
@@ -207,18 +249,18 @@ class FolderBrowser extends ConsumerWidget {
     );
   }
 
-  Widget _buildAddButton(BuildContext context, WidgetRef ref) {
+  Widget _buildAddButton(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(12),
       alignment: Alignment.centerRight,
       child: FloatingActionButton.small(
-        onPressed: () => _pickFolder(context, ref),
+        onPressed: _pickFolder,
         child: const Icon(Icons.add),
       ),
     );
   }
 
-  void _toggleExpand(WidgetRef ref, String folderPath) {
+  void _toggleExpand(String folderPath) {
     final expanded = Set<String>.from(ref.read(expandedFoldersProvider));
     if (expanded.contains(folderPath)) {
       expanded.remove(folderPath);
@@ -228,7 +270,7 @@ class FolderBrowser extends ConsumerWidget {
     ref.read(expandedFoldersProvider.notifier).state = expanded;
   }
 
-  void _selectFolder(BuildContext context, WidgetRef ref, String folderPath) {
+  void _selectFolder(String folderPath) {
     final directory = Directory(folderPath);
     if (!directory.existsSync()) return;
 
@@ -245,9 +287,9 @@ class FolderBrowser extends ConsumerWidget {
     }
   }
 
-  Future<void> _pickFolder(BuildContext context, WidgetRef ref) async {
+  Future<void> _pickFolder() async {
     final result = await FilePicker.platform.getDirectoryPath();
-    if (result != null && context.mounted) {
+    if (result != null && mounted) {
       final customFolders = ref.read(customFoldersProvider);
       if (!customFolders.contains(result)) {
         ref.read(customFoldersProvider.notifier).state = [
@@ -255,7 +297,7 @@ class FolderBrowser extends ConsumerWidget {
           result,
         ];
       }
-      _selectFolder(context, ref, result);
+      _selectFolder(result);
     }
   }
 }
