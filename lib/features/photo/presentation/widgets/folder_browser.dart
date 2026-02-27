@@ -13,6 +13,8 @@ final selectedPhotoIndexProvider = StateProvider<int>((ref) => -1);
 
 final customFoldersProvider = StateProvider<List<String>>((ref) => []);
 
+final expandedFoldersProvider = StateProvider<Set<String>>((ref) => {});
+
 String? getDefaultPicturesFolder() {
   final home =
       Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
@@ -26,6 +28,26 @@ String? getDefaultPicturesFolder() {
     return '$home/Pictures';
   }
   return null;
+}
+
+List<FileSystemEntity> getSubFolders(String folderPath) {
+  final directory = Directory(folderPath);
+  if (!directory.existsSync()) return [];
+
+  return directory.listSync().whereType<Directory>().where((dir) {
+    final name = dir.path.split(Platform.pathSeparator).last;
+    return !name.startsWith('.');
+  }).toList();
+}
+
+List<File> getJpgFiles(String folderPath) {
+  final directory = Directory(folderPath);
+  if (!directory.existsSync()) return [];
+
+  return directory.listSync().whereType<File>().where((file) {
+    final ext = file.path.toLowerCase();
+    return ext.endsWith('.jpg') || ext.endsWith('.jpeg');
+  }).toList();
 }
 
 class FolderBrowser extends ConsumerWidget {
@@ -43,35 +65,36 @@ class FolderBrowser extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: _buildFolderList(context, ref)),
+          Expanded(child: _buildFolderTree(context, ref)),
           _buildAddButton(context, ref),
         ],
       ),
     );
   }
 
-  Widget _buildFolderList(BuildContext context, WidgetRef ref) {
+  Widget _buildFolderTree(BuildContext context, WidgetRef ref) {
     final defaultFolder = getDefaultPicturesFolder();
     final customFolders = ref.watch(customFoldersProvider);
-    final selectedFolder = ref.watch(selectedFolderProvider);
 
-    final allFolders = <String?>[
+    final rootFolders = <String?>[
       defaultFolder,
       ...customFolders,
     ].whereType<String>().toList();
 
-    if (allFolders.isEmpty) {
+    if (rootFolders.isEmpty) {
       return _buildEmptyState(context);
     }
 
     return ListView.builder(
-      itemCount: allFolders.length,
+      itemCount: rootFolders.length,
       itemBuilder: (context, index) {
-        final folder = allFolders[index];
-        final isSelected = selectedFolder == folder;
-        final isDefault = folder == defaultFolder;
-
-        return _buildFolderItem(context, ref, folder, isSelected, isDefault);
+        return _buildFolderItem(
+          context,
+          ref,
+          rootFolders[index],
+          0,
+          isRoot: true,
+        );
       },
     );
   }
@@ -80,39 +103,85 @@ class FolderBrowser extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String folderPath,
-    bool isSelected,
-    bool isDefault,
-  ) {
+    int depth, {
+    bool isRoot = false,
+  }) {
+    final expandedFolders = ref.watch(expandedFoldersProvider);
+    final selectedFolder = ref.watch(selectedFolderProvider);
+    final isExpanded = expandedFolders.contains(folderPath);
+    final isSelected = selectedFolder == folderPath;
+
     final directory = Directory(folderPath);
-    final folderName = directory.path.split(Platform.pathSeparator).last;
+    final folderName = isRoot
+        ? directory.path.split(Platform.pathSeparator).last
+        : directory.path.split(Platform.pathSeparator).last;
     final exists = directory.existsSync();
 
-    return ListTile(
-      leading: Icon(
-        isDefault ? Icons.folder_special : Icons.folder,
-        color: isSelected
-            ? Theme.of(context).colorScheme.primary
-            : Theme.of(context).colorScheme.outline,
-      ),
-      title: Text(
-        folderName,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+    final subFolders = exists
+        ? getSubFolders(folderPath)
+        : <FileSystemEntity>[];
+    final hasSubFolders = subFolders.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => _selectFolder(context, ref, folderPath),
+          child: Padding(
+            padding: EdgeInsets.only(left: 8.0 + depth * 16.0, right: 8.0),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: hasSubFolders
+                      ? IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 24,
+                            minHeight: 24,
+                          ),
+                          icon: Icon(
+                            isExpanded
+                                ? Icons.keyboard_arrow_down
+                                : Icons.keyboard_arrow_right,
+                            size: 20,
+                          ),
+                          onPressed: () => _toggleExpand(ref, folderPath),
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  isRoot ? Icons.folder_special : Icons.folder,
+                  size: 20,
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.outline,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    folderName,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                      color: exists
+                          ? null
+                          : Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
-      subtitle: Text(
-        exists ? '点击查看照片' : '文件夹不存在',
-        style: TextStyle(
-          color: exists
-              ? Theme.of(context).colorScheme.outline
-              : Theme.of(context).colorScheme.error,
-          fontSize: 12,
-        ),
-      ),
-      selected: isSelected,
-      dense: true,
-      onTap: () => _selectFolder(context, ref, folderPath),
+        if (isExpanded)
+          ...subFolders.map((subFolder) {
+            return _buildFolderItem(context, ref, subFolder.path, depth + 1);
+          }),
+      ],
     );
   }
 
@@ -149,19 +218,31 @@ class FolderBrowser extends ConsumerWidget {
     );
   }
 
+  void _toggleExpand(WidgetRef ref, String folderPath) {
+    final expanded = Set<String>.from(ref.read(expandedFoldersProvider));
+    if (expanded.contains(folderPath)) {
+      expanded.remove(folderPath);
+    } else {
+      expanded.add(folderPath);
+    }
+    ref.read(expandedFoldersProvider.notifier).state = expanded;
+  }
+
   void _selectFolder(BuildContext context, WidgetRef ref, String folderPath) {
     final directory = Directory(folderPath);
     if (!directory.existsSync()) return;
 
-    final imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
-    final photos = directory.listSync().whereType<File>().where((file) {
-      final ext = file.path.toLowerCase();
-      return imageExtensions.any((e) => ext.endsWith(e));
-    }).toList();
+    final photos = getJpgFiles(folderPath);
 
     ref.read(selectedFolderProvider.notifier).state = folderPath;
     ref.read(photosInFolderProvider.notifier).state = photos;
     ref.read(selectedPhotoIndexProvider.notifier).state = -1;
+
+    final expanded = Set<String>.from(ref.read(expandedFoldersProvider));
+    if (!expanded.contains(folderPath)) {
+      expanded.add(folderPath);
+      ref.read(expandedFoldersProvider.notifier).state = expanded;
+    }
   }
 
   Future<void> _pickFolder(BuildContext context, WidgetRef ref) async {
