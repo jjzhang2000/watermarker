@@ -96,6 +96,7 @@ class PhotoPreview extends ConsumerWidget {
         border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             Icons.image_outlined,
@@ -103,11 +104,12 @@ class PhotoPreview extends ConsumerWidget {
             color: Theme.of(context).colorScheme.outline,
           ),
           const SizedBox(width: 8),
-          Expanded(
+          Flexible(
             child: Text(
               fileName,
               style: Theme.of(context).textTheme.bodySmall,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
           ),
         ],

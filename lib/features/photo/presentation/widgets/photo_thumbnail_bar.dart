@@ -1,13 +1,67 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:photo_watermarker/features/photo/presentation/widgets/folder_browser.dart';
 
-class PhotoThumbnailBar extends ConsumerWidget {
+class PhotoThumbnailBar extends ConsumerStatefulWidget {
   const PhotoThumbnailBar({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PhotoThumbnailBar> createState() => _PhotoThumbnailBarState();
+}
+
+class _PhotoThumbnailBarState extends ConsumerState<PhotoThumbnailBar> {
+  final FocusNode _focusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) return;
+
+    final photos = ref.read(photosInFolderProvider);
+    if (photos.isEmpty) return;
+
+    final currentIndex = ref.read(selectedPhotoIndexProvider);
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      if (currentIndex < photos.length - 1) {
+        ref.read(selectedPhotoIndexProvider.notifier).state = currentIndex + 1;
+        _scrollToIndex(currentIndex + 1);
+      } else if (photos.isNotEmpty) {
+        ref.read(selectedPhotoIndexProvider.notifier).state = 0;
+        _scrollToIndex(0);
+      }
+    } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      if (currentIndex > 0) {
+        ref.read(selectedPhotoIndexProvider.notifier).state = currentIndex - 1;
+        _scrollToIndex(currentIndex - 1);
+      } else if (photos.isNotEmpty) {
+        ref.read(selectedPhotoIndexProvider.notifier).state = photos.length - 1;
+        _scrollToIndex(photos.length - 1);
+      }
+    }
+  }
+
+  void _scrollToIndex(int index) {
+    if (!_scrollController.hasClients) return;
+    final offset =
+        index * 88.0 - _scrollController.position.viewportDimension / 2 + 44;
+    _scrollController.animateTo(
+      offset.clamp(0.0, _scrollController.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final photos = ref.watch(photosInFolderProvider);
     final selectedIndex = ref.watch(selectedPhotoIndexProvider);
 
@@ -22,35 +76,45 @@ class PhotoThumbnailBar extends ConsumerWidget {
           bottom: BorderSide(color: Theme.of(context).dividerColor, width: 1),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(
-              '照片列表',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
+      child: KeyboardListener(
+        focusNode: _focusNode,
+        onKeyEvent: _handleKeyEvent,
+        child: Focus(
+          focusNode: _focusNode,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Text(
+                  '照片列表',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
               ),
-            ),
+              Expanded(
+                child: ListView.builder(
+                  controller: _scrollController,
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: photos.length,
+                  itemBuilder: (context, index) {
+                    return _buildThumbnail(
+                      context,
+                      photos,
+                      index,
+                      selectedIndex,
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: photos.length,
-              itemBuilder: (context, index) {
-                return _buildThumbnail(
-                  context,
-                  ref,
-                  photos,
-                  index,
-                  selectedIndex,
-                );
-              },
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -74,7 +138,6 @@ class PhotoThumbnailBar extends ConsumerWidget {
 
   Widget _buildThumbnail(
     BuildContext context,
-    WidgetRef ref,
     List<File> photos,
     int index,
     int selectedIndex,

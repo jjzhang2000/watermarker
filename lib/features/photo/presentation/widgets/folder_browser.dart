@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 
@@ -14,6 +15,10 @@ final selectedPhotoIndexProvider = StateProvider<int>((ref) => -1);
 final customFoldersProvider = StateProvider<List<String>>((ref) => []);
 
 final expandedFoldersProvider = StateProvider<Set<String>>((ref) => {});
+
+final allFoldersProvider = Provider<List<String>>((ref) {
+  return [];
+});
 
 Future<String?> getDefaultPicturesFolder() async {
   if (Platform.isWindows) {
@@ -74,6 +79,22 @@ List<File> getJpgFiles(String folderPath) {
   }).toList();
 }
 
+List<String> flattenFolders(String rootPath, Set<String> expandedFolders) {
+  final result = <String>[];
+  void traverse(String path) {
+    result.add(path);
+    if (expandedFolders.contains(path)) {
+      final subFolders = getSubFolders(path);
+      for (final sub in subFolders) {
+        traverse(sub.path);
+      }
+    }
+  }
+
+  traverse(rootPath);
+  return result;
+}
+
 class FolderBrowser extends ConsumerStatefulWidget {
   const FolderBrowser({super.key});
 
@@ -84,11 +105,18 @@ class FolderBrowser extends ConsumerStatefulWidget {
 class _FolderBrowserState extends ConsumerState<FolderBrowser> {
   String? _defaultFolder;
   bool _isLoading = true;
+  final FocusNode _focusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
     _loadDefaultFolder();
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
   }
 
   Future<void> _loadDefaultFolder() async {
@@ -98,6 +126,46 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
         _defaultFolder = folder;
         _isLoading = false;
       });
+    }
+  }
+
+  List<String> _getAllVisibleFolders() {
+    final customFolders = ref.read(customFoldersProvider);
+    final expandedFolders = ref.read(expandedFoldersProvider);
+
+    final rootFolders = <String?>[
+      _defaultFolder,
+      ...customFolders,
+    ].whereType<String>().toList();
+
+    final allFolders = <String>[];
+    for (final root in rootFolders) {
+      allFolders.addAll(flattenFolders(root, expandedFolders));
+    }
+    return allFolders;
+  }
+
+  void _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) return;
+
+    final allFolders = _getAllVisibleFolders();
+    final selectedFolder = ref.read(selectedFolderProvider);
+    final currentIndex = selectedFolder != null
+        ? allFolders.indexOf(selectedFolder)
+        : -1;
+
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      if (currentIndex < allFolders.length - 1) {
+        _selectFolder(allFolders[currentIndex + 1]);
+      } else if (allFolders.isNotEmpty) {
+        _selectFolder(allFolders[0]);
+      }
+    } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      if (currentIndex > 0) {
+        _selectFolder(allFolders[currentIndex - 1]);
+      } else if (allFolders.isNotEmpty) {
+        _selectFolder(allFolders[allFolders.length - 1]);
+      }
     }
   }
 
@@ -113,7 +181,16 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: _buildFolderTree(context)),
+          Expanded(
+            child: KeyboardListener(
+              focusNode: _focusNode,
+              onKeyEvent: _handleKeyEvent,
+              child: Focus(
+                focusNode: _focusNode,
+                child: _buildFolderTree(context),
+              ),
+            ),
+          ),
           _buildAddButton(context),
         ],
       ),
@@ -169,7 +246,12 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
       children: [
         InkWell(
           onTap: () => _selectFolder(folderPath),
-          child: Padding(
+          child: Container(
+            color: isSelected
+                ? Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer.withValues(alpha: 0.3)
+                : null,
             padding: EdgeInsets.only(left: 8.0 + depth * 16.0, right: 8.0),
             child: Row(
               children: [
