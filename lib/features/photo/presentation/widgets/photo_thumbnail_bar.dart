@@ -79,41 +79,30 @@ class _PhotoThumbnailBarState extends ConsumerState<PhotoThumbnailBar> {
       child: KeyboardListener(
         focusNode: _focusNode,
         onKeyEvent: _handleKeyEvent,
-        child: Focus(
-          focusNode: _focusNode,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Text(
-                  '照片列表',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                '照片列表',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
                 ),
               ),
-              Expanded(
-                child: ListView.builder(
-                  controller: _scrollController,
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: photos.length,
-                  itemBuilder: (context, index) {
-                    return _buildThumbnail(
-                      context,
-                      photos,
-                      index,
-                      selectedIndex,
-                    );
-                  },
-                ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                controller: _scrollController,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: photos.length,
+                itemBuilder: (context, index) {
+                  return _buildThumbnail(context, photos, index, selectedIndex);
+                },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

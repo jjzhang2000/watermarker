@@ -185,10 +185,7 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
             child: KeyboardListener(
               focusNode: _focusNode,
               onKeyEvent: _handleKeyEvent,
-              child: Focus(
-                focusNode: _focusNode,
-                child: _buildFolderTree(context),
-              ),
+              child: _buildFolderTree(context),
             ),
           ),
           _buildAddButton(context),
