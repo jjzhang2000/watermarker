@@ -23,24 +23,17 @@ class PhotoPreview extends ConsumerWidget {
 
     return Container(
       color: Theme.of(context).colorScheme.surface,
-      child: Column(
-        children: [
-          Expanded(
-            child: InteractiveViewer(
-              minScale: 0.5,
-              maxScale: 4.0,
-              child: Center(
-                child: Image.file(
-                  selectedPhoto,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) =>
-                      _buildErrorState(context),
-                ),
-              ),
-            ),
+      child: InteractiveViewer(
+        minScale: 0.5,
+        maxScale: 4.0,
+        child: Center(
+          child: Image.file(
+            selectedPhoto,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) =>
+                _buildErrorState(context),
           ),
-          _buildPhotoInfo(context, selectedPhoto),
-        ],
+        ),
       ),
     );
   }
@@ -89,34 +82,6 @@ class PhotoPreview extends ConsumerWidget {
       ),
     );
   }
-
-  Widget _buildPhotoInfo(BuildContext context, File photo) {
-    final fileName = photo.path.split(Platform.pathSeparator).last;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: Theme.of(context).colorScheme.surface,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.image_outlined,
-            size: 16,
-            color: Theme.of(context).colorScheme.outline,
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              fileName,
-              style: Theme.of(context).textTheme.bodySmall,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class ExifInfoPanel extends ConsumerWidget {
@@ -142,11 +107,18 @@ class ExifInfoPanel extends ConsumerWidget {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const SizedBox.shrink();
           }
+
+          final fileName = photo.path.split(Platform.pathSeparator).last;
+
           if (snapshot.hasData) {
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [_buildExifContent(context, snapshot.data!)],
+              children: [
+                _buildFileName(context, fileName),
+                const SizedBox(height: 12),
+                _buildExifContent(context, snapshot.data!),
+              ],
             );
           }
           return _buildEmptyState(context);
@@ -161,6 +133,16 @@ class ExifInfoPanel extends ConsumerWidget {
         '无EXIF信息',
         style: TextStyle(color: Theme.of(context).colorScheme.outline),
       ),
+    );
+  }
+
+  Widget _buildFileName(BuildContext context, String fileName) {
+    return Text(
+      fileName,
+      style: Theme.of(
+        context,
+      ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+      overflow: TextOverflow.ellipsis,
     );
   }
 
