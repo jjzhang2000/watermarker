@@ -32,7 +32,7 @@ class HomePage extends StatelessWidget {
                   child: Row(
                     children: [
                       const Expanded(flex: 3, child: PhotoPreview()),
-                      const SizedBox(width: 200, child: ExifInfoPanel()),
+                      const SizedBox(width: 280, child: ExifInfoPanel()),
                     ],
                   ),
                 ),
