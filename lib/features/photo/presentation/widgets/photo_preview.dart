@@ -301,8 +301,8 @@ class ExifInfoPanel extends ConsumerWidget {
       final lat = _parseGpsCoordinate(gpsLatitude);
       final lng = _parseGpsCoordinate(gpsLongitude);
 
-      final latValue = lat != null && latRef == 'S' ? -lat : lat;
-      final lngValue = lng != null && lngRef == 'W' ? -lng : lng;
+      final latValue = lat != null && gpsLatitudeRef == 'S' ? -lat : lat;
+      final lngValue = lng != null && gpsLongitudeRef == 'W' ? -lng : lng;
 
       debugPrint(
         'GPS: lat=$latValue, lng=$lngValue (raw: $gpsLatitude, $gpsLongitude, ref: $gpsLatitudeRef, $gpsLongitudeRef)',
