@@ -174,10 +174,12 @@ class ExifInfoPanel extends ConsumerWidget {
           _buildExifItem(context, '尺寸', data.dimensions),
         if (data.dateTime.isNotEmpty)
           _buildExifItem(context, '拍摄时间', data.dateTime),
-        if (data.gpsLatitude.isNotEmpty)
-          _buildExifItem(context, '纬度', data.gpsLatitude),
-        if (data.gpsLongitude.isNotEmpty)
-          _buildExifItem(context, '经度', data.gpsLongitude),
+        if (data.gpsLatitude.isNotEmpty || data.gpsLongitude.isNotEmpty)
+          _buildExifItem(
+            context,
+            '拍摄地点',
+            _formatLocation(data.gpsLatitude, data.gpsLongitude),
+          ),
         if (data.aperture.isNotEmpty)
           _buildExifItem(context, '光圈', data.aperture),
         if (data.exposureTime.isNotEmpty)
@@ -298,6 +300,53 @@ class ExifInfoPanel extends ConsumerWidget {
 
   String _formatGps(String gps) {
     return gps.replaceAll('[', '').replaceAll(']', '');
+  }
+
+  String _formatLocation(String latitude, String longitude) {
+    final lat = _parseGpsCoordinate(latitude);
+    final lng = _parseGpsCoordinate(longitude);
+
+    if (lat == null && lng == null) {
+      return '未知';
+    }
+
+    final latStr = lat != null ? _formatCoordinate(lat, true) : '?';
+    final lngStr = lng != null ? _formatCoordinate(lng, false) : '?';
+
+    return '$latStr, $lngStr';
+  }
+
+  double? _parseGpsCoordinate(String value) {
+    if (value.isEmpty) return null;
+
+    try {
+      final parts = value.split(',');
+      if (parts.length >= 3) {
+        final degrees = double.tryParse(parts[0].trim());
+        final minutes = double.tryParse(parts[1].trim());
+        final seconds = double.tryParse(parts[2].trim());
+
+        if (degrees != null && minutes != null && seconds != null) {
+          return degrees + minutes / 60 + seconds / 3600;
+        }
+      }
+      return double.tryParse(value);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  String _formatCoordinate(double value, bool isLatitude) {
+    final direction = isLatitude
+        ? (value >= 0 ? 'N' : 'S')
+        : (value >= 0 ? 'E' : 'W');
+    final absValue = value.abs();
+    final degrees = absValue.floor();
+    final minutes = ((absValue - degrees) * 60).floor();
+    final seconds = ((absValue - degrees - minutes / 60) * 3600)
+        .toStringAsFixed(1);
+
+    return '$degrees°$minutes\'$seconds"$direction';
   }
 
   String _formatDateTime(String value) {
