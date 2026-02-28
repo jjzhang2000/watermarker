@@ -144,7 +144,7 @@ class ExifInfoPanel extends ConsumerWidget {
           }
           if (snapshot.hasData) {
             return Column(
-              mainAxisAlignment: MainAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [_buildExifContent(context, snapshot.data!)],
             );
@@ -156,8 +156,7 @@ class ExifInfoPanel extends ConsumerWidget {
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    return Align(
-      alignment: Alignment.bottomCenter,
+    return Center(
       child: Text(
         '无EXIF信息',
         style: TextStyle(color: Theme.of(context).colorScheme.outline),
