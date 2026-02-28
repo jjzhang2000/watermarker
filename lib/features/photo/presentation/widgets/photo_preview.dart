@@ -144,9 +144,7 @@ class ExifInfoPanel extends ConsumerWidget {
             return Column(
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildExifContent(context, snapshot.data!),
-              ],
+              children: [_buildExifContent(context, snapshot.data!)],
             );
           }
           return _buildEmptyState(context);
@@ -200,16 +198,13 @@ class ExifInfoPanel extends ConsumerWidget {
               label,
               textAlign: TextAlign.right,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+                color: Theme.of(context).colorScheme.outline,
+              ),
             ),
           ),
           const SizedBox(width: 4),
           Expanded(
-            child: Text(
-              value,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            child: Text(value, style: Theme.of(context).textTheme.bodySmall),
           ),
         ],
       ),
@@ -244,7 +239,7 @@ class ExifInfoPanel extends ConsumerWidget {
         model = data['Image Model']!.printable;
       }
       if (data.containsKey('EXIF DateTimeOriginal')) {
-        dateTime = data['EXIF DateTimeOriginal']!.printable;
+        dateTime = _formatDateTime(data['EXIF DateTimeOriginal']!.printable);
       }
       if (data.containsKey('GPS GPSLatitude')) {
         gpsLatitude = _formatGps(data['GPS GPSLatitude']!.printable);
@@ -260,7 +255,11 @@ class ExifInfoPanel extends ConsumerWidget {
           data['EXIF ExposureTime']!.printable,
         );
       }
-      if (data.containsKey('EXIF FocalLength')) {
+      if (data.containsKey('EXIF FocalLengthIn35mmFilm')) {
+        focalLength = _formatFocalLength35(
+          data['EXIF FocalLengthIn35mmFilm']!.printable,
+        );
+      } else if (data.containsKey('EXIF FocalLength')) {
         focalLength = _formatFocalLength(data['EXIF FocalLength']!.printable);
       }
       if (data.containsKey('EXIF ISOSpeedRatings')) {
@@ -291,6 +290,16 @@ class ExifInfoPanel extends ConsumerWidget {
     return gps.replaceAll('[', '').replaceAll(']', '');
   }
 
+  String _formatDateTime(String value) {
+    final parts = value.split(' ');
+    if (parts.length == 2) {
+      final date = parts[0].replaceAll(':', '-');
+      final time = parts[1];
+      return '$date $time';
+    }
+    return value.replaceAll(':', '-');
+  }
+
   String _formatAperture(String value) {
     final parsed = _parseFraction(value);
     if (parsed != null) {
@@ -318,6 +327,14 @@ class ExifInfoPanel extends ConsumerWidget {
       return '${parsed.round()}mm';
     }
     return value;
+  }
+
+  String _formatFocalLength35(String value) {
+    final parsed = _parseFraction(value);
+    if (parsed != null) {
+      return '${parsed.round()}mm (等效)';
+    }
+    return '$value (等效)';
   }
 
   double? _parseFraction(String value) {
