@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:photo_watermarker/core/services/config_service.dart';
 
 final selectedFolderProvider = StateProvider<String?>((ref) => null);
 
@@ -19,6 +20,8 @@ final expandedFoldersProvider = StateProvider<Set<String>>((ref) => {});
 final allFoldersProvider = Provider<List<String>>((ref) {
   return [];
 });
+
+final configServiceProvider = Provider<ConfigService>((ref) => ConfigService());
 
 Future<String?> getDefaultPicturesFolder() async {
   if (Platform.isWindows) {
@@ -121,7 +124,12 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
 
   Future<void> _loadDefaultFolder() async {
     final folder = await getDefaultPicturesFolder();
+
+    final configService = ref.read(configServiceProvider);
+    final savedFolders = await configService.loadCustomFolders();
+
     if (mounted) {
+      ref.read(customFoldersProvider.notifier).state = savedFolders;
       setState(() {
         _defaultFolder = folder;
         _isLoading = false;
@@ -430,10 +438,11 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
     if (result != null && mounted) {
       final customFolders = ref.read(customFoldersProvider);
       if (!customFolders.contains(result)) {
-        ref.read(customFoldersProvider.notifier).state = [
-          ...customFolders,
-          result,
-        ];
+        final newFolders = [...customFolders, result];
+        ref.read(customFoldersProvider.notifier).state = newFolders;
+
+        final configService = ref.read(configServiceProvider);
+        await configService.saveCustomFolders(newFolders);
       }
       _selectFolder(result);
     }
