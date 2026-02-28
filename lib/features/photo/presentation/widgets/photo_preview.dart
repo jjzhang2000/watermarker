@@ -265,9 +265,16 @@ class ExifInfoPanel extends ConsumerWidget {
         );
       }
       if (data.containsKey('EXIF FocalLengthIn35mmFilm')) {
-        focalLength = _formatFocalLength35(
+        final focalLength35 = _parseFraction(
           data['EXIF FocalLengthIn35mmFilm']!.printable,
         );
+        if (focalLength35 != null && focalLength35 > 0) {
+          focalLength = _formatFocalLength35(
+            data['EXIF FocalLengthIn35mmFilm']!.printable,
+          );
+        } else if (data.containsKey('EXIF FocalLength')) {
+          focalLength = _formatFocalLength(data['EXIF FocalLength']!.printable);
+        }
       } else if (data.containsKey('EXIF FocalLength')) {
         focalLength = _formatFocalLength(data['EXIF FocalLength']!.printable);
       }
