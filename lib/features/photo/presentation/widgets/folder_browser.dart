@@ -106,14 +106,13 @@ class FolderBrowser extends ConsumerStatefulWidget {
 }
 
 class _FolderBrowserState extends ConsumerState<FolderBrowser> {
-  String? _defaultFolder;
   bool _isLoading = true;
   final FocusNode _focusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
-    _loadDefaultFolder();
+    _loadFolders();
   }
 
   @override
@@ -122,16 +121,21 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
     super.dispose();
   }
 
-  Future<void> _loadDefaultFolder() async {
-    final folder = await getDefaultPicturesFolder();
-
+  Future<void> _loadFolders() async {
     final configService = ref.read(configServiceProvider);
-    final savedFolders = await configService.loadCustomFolders();
+    var savedFolders = await configService.loadCustomFolders();
+
+    if (savedFolders.isEmpty) {
+      final defaultFolder = await getDefaultPicturesFolder();
+      if (defaultFolder != null) {
+        savedFolders = [defaultFolder];
+        await configService.saveCustomFolders(savedFolders);
+      }
+    }
 
     if (mounted) {
       ref.read(customFoldersProvider.notifier).state = savedFolders;
       setState(() {
-        _defaultFolder = folder;
         _isLoading = false;
       });
     }
@@ -141,13 +145,8 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
     final customFolders = ref.read(customFoldersProvider);
     final expandedFolders = ref.read(expandedFoldersProvider);
 
-    final rootFolders = <String?>[
-      _defaultFolder,
-      ...customFolders,
-    ].whereType<String>().toList();
-
     final allFolders = <String>[];
-    for (final root in rootFolders) {
+    for (final root in customFolders) {
       allFolders.addAll(flattenFolders(root, expandedFolders));
     }
     return allFolders;
@@ -212,11 +211,6 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
     final expanded = ref.read(expandedFoldersProvider);
     final customFolders = ref.read(customFoldersProvider);
 
-    final rootFolders = <String?>[
-      _defaultFolder,
-      ...customFolders,
-    ].whereType<String>().toList();
-
     String? findParent(String current, String target) {
       if (current == target) return null;
 
@@ -233,7 +227,7 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
       return null;
     }
 
-    for (final root in rootFolders) {
+    for (final root in customFolders) {
       if (root == folderPath) continue;
       final result = findParent(root, folderPath);
       if (result != null) return result;
@@ -268,19 +262,14 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
 
     final customFolders = ref.watch(customFoldersProvider);
 
-    final rootFolders = <String?>[
-      _defaultFolder,
-      ...customFolders,
-    ].whereType<String>().toList();
-
-    if (rootFolders.isEmpty) {
+    if (customFolders.isEmpty) {
       return _buildEmptyState(context);
     }
 
     return ListView.builder(
-      itemCount: rootFolders.length,
+      itemCount: customFolders.length,
       itemBuilder: (context, index) {
-        return _buildFolderItem(context, rootFolders[index], 0, isRoot: true);
+        return _buildFolderItem(context, customFolders[index], 0, isRoot: true);
       },
     );
   }
@@ -297,67 +286,47 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
     final isSelected = selectedFolder == folderPath;
 
     final directory = Directory(folderPath);
-    final folderName = directory.path.split(Platform.pathSeparator).last;
-    final exists = directory.existsSync();
-
-    final subFolders = exists
-        ? getSubFolders(folderPath)
-        : <FileSystemEntity>[];
+    final folderName = folderPath.split(Platform.pathSeparator).last;
+    final subFolders = getSubFolders(folderPath);
     final hasSubFolders = subFolders.isNotEmpty;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         InkWell(
           onTap: () => _selectFolder(folderPath),
           child: Container(
-            color: isSelected
-                ? Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer.withValues(alpha: 0.3)
-                : null,
             padding: EdgeInsets.only(left: 8.0 + depth * 16.0, right: 8.0),
+            height: 36,
+            color: isSelected
+                ? Theme.of(context).colorScheme.primaryContainer
+                : null,
             child: Row(
               children: [
-                SizedBox(
-                  width: 24,
-                  child: hasSubFolders
-                      ? IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 24,
-                            minHeight: 24,
-                          ),
-                          icon: Icon(
-                            isExpanded
-                                ? Icons.keyboard_arrow_down
-                                : Icons.keyboard_arrow_right,
-                            size: 20,
-                          ),
-                          onPressed: () => _toggleExpand(folderPath),
-                        )
-                      : null,
-                ),
+                if (hasSubFolders)
+                  GestureDetector(
+                    onTap: () => _toggleExpand(folderPath),
+                    child: Icon(
+                      isExpanded
+                          ? Icons.keyboard_arrow_down
+                          : Icons.keyboard_arrow_right,
+                      size: 20,
+                    ),
+                  )
+                else
+                  const SizedBox(width: 20),
                 const SizedBox(width: 4),
                 Icon(
-                  isRoot ? Icons.folder_special : Icons.folder,
+                  isExpanded ? Icons.folder_open : Icons.folder,
                   size: 20,
-                  color: isSelected
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.outline,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     folderName,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                      color: exists
-                          ? null
-                          : Theme.of(context).colorScheme.error,
+                    style: TextStyle(
+                      fontWeight: isRoot ? FontWeight.w500 : FontWeight.normal,
                     ),
                   ),
                 ),
@@ -366,9 +335,9 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
           ),
         ),
         if (isExpanded)
-          ...subFolders.map((subFolder) {
-            return _buildFolderItem(context, subFolder.path, depth + 1);
-          }),
+          ...subFolders.map(
+            (sub) => _buildFolderItem(context, sub.path, depth + 1),
+          ),
       ],
     );
   }
@@ -379,16 +348,14 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            Icons.folder_open_outlined,
-            size: 64,
+            Icons.folder_off_outlined,
+            size: 48,
             color: Theme.of(context).colorScheme.outline,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Text(
-            '没有可用的文件夹',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: Theme.of(context).colorScheme.outline,
-            ),
+            '没有图片文件夹',
+            style: TextStyle(color: Theme.of(context).colorScheme.outline),
           ),
         ],
       ),
@@ -397,40 +364,32 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
 
   Widget _buildAddButton(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      alignment: Alignment.centerRight,
-      child: FloatingActionButton.small(
+      padding: const EdgeInsets.all(8),
+      child: ElevatedButton.icon(
         onPressed: _pickFolder,
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('添加文件夹'),
       ),
     );
   }
 
-  void _toggleExpand(String folderPath) {
-    final expanded = Set<String>.from(ref.read(expandedFoldersProvider));
-    if (expanded.contains(folderPath)) {
-      expanded.remove(folderPath);
-    } else {
-      expanded.add(folderPath);
-    }
-    ref.read(expandedFoldersProvider.notifier).state = expanded;
-  }
-
   void _selectFolder(String folderPath) {
-    final directory = Directory(folderPath);
-    if (!directory.existsSync()) return;
-
-    final photos = getJpgFiles(folderPath);
-
     ref.read(selectedFolderProvider.notifier).state = folderPath;
-    ref.read(photosInFolderProvider.notifier).state = photos;
     ref.read(selectedPhotoIndexProvider.notifier).state = -1;
 
-    final expanded = Set<String>.from(ref.read(expandedFoldersProvider));
-    if (!expanded.contains(folderPath)) {
-      expanded.add(folderPath);
-      ref.read(expandedFoldersProvider.notifier).state = expanded;
+    final photos = getJpgFiles(folderPath);
+    ref.read(photosInFolderProvider.notifier).state = photos;
+  }
+
+  void _toggleExpand(String folderPath) {
+    final expanded = ref.read(expandedFoldersProvider);
+    final newExpanded = Set<String>.from(expanded);
+    if (newExpanded.contains(folderPath)) {
+      newExpanded.remove(folderPath);
+    } else {
+      newExpanded.add(folderPath);
     }
+    ref.read(expandedFoldersProvider.notifier).state = newExpanded;
   }
 
   Future<void> _pickFolder() async {
