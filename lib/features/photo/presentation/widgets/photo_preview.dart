@@ -265,13 +265,15 @@ class ExifInfoPanel extends ConsumerWidget {
         gpsLongitude = _formatGps(data['GPS GPSLongitude']!.printable);
       }
       if (data.containsKey('EXIF FNumber')) {
-        aperture = 'f/${data['EXIF FNumber']!.printable}';
+        aperture = _formatAperture(data['EXIF FNumber']!.printable);
       }
       if (data.containsKey('EXIF ExposureTime')) {
-        exposureTime = data['EXIF ExposureTime']!.printable;
+        exposureTime = _formatExposureTime(
+          data['EXIF ExposureTime']!.printable,
+        );
       }
       if (data.containsKey('EXIF FocalLength')) {
-        focalLength = data['EXIF FocalLength']!.printable;
+        focalLength = _formatFocalLength(data['EXIF FocalLength']!.printable);
       }
       if (data.containsKey('EXIF ISOSpeedRatings')) {
         iso = data['EXIF ISOSpeedRatings']!.printable;
@@ -299,5 +301,52 @@ class ExifInfoPanel extends ConsumerWidget {
 
   String _formatGps(String gps) {
     return gps.replaceAll('[', '').replaceAll(']', '');
+  }
+
+  String _formatAperture(String value) {
+    final parsed = _parseFraction(value);
+    if (parsed != null) {
+      return 'f/${parsed.toStringAsFixed(1)}';
+    }
+    return 'f/$value';
+  }
+
+  String _formatExposureTime(String value) {
+    final parsed = _parseFraction(value);
+    if (parsed != null) {
+      if (parsed < 1) {
+        final denominator = (1 / parsed).round();
+        return '1/${denominator}s';
+      } else {
+        return '${parsed}s';
+      }
+    }
+    return value;
+  }
+
+  String _formatFocalLength(String value) {
+    final parsed = _parseFraction(value);
+    if (parsed != null) {
+      return '${parsed.round()}mm';
+    }
+    return value;
+  }
+
+  double? _parseFraction(String value) {
+    try {
+      if (value.contains('/')) {
+        final parts = value.split('/');
+        if (parts.length == 2) {
+          final numerator = double.tryParse(parts[0].trim());
+          final denominator = double.tryParse(parts[1].trim());
+          if (numerator != null && denominator != null && denominator != 0) {
+            return numerator / denominator;
+          }
+        }
+      }
+      return double.tryParse(value);
+    } catch (e) {
+      return null;
+    }
   }
 }
