@@ -11,6 +11,7 @@ class LibrarySettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final customFolders = ref.watch(customFoldersProvider);
+    final configService = ref.read(configServiceProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -27,9 +28,37 @@ class LibrarySettingsPage extends ConsumerWidget {
                 ? _buildEmptyState(context)
                 : _buildFolderList(context, ref, customFolders),
           ),
+          _buildDefaultFolderCard(context, ref, configService),
+          const SizedBox(height: 8),
           _buildAddButton(context, ref),
         ],
       ),
+    );
+  }
+
+  Widget _buildDefaultFolderCard(BuildContext context, WidgetRef ref, ConfigService configService) {
+    return FutureBuilder<String?>(
+      future: configService.getDefaultFolder(),
+      builder: (context, snapshot) {
+        final defaultFolder = snapshot.data;
+
+        if (defaultFolder == null) {
+          return const SizedBox.shrink();
+        }
+
+        return Card(
+          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+          child: ListTile(
+            leading: const Icon(Icons.star_outline),
+            title: const Text('默认文件夹'),
+            subtitle: Text(defaultFolder),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _removeDefaultFolder(context, ref, configService),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -136,8 +165,37 @@ class LibrarySettingsPage extends ConsumerWidget {
 
         final configService = ref.read(configServiceProvider);
         await configService.saveCustomFolders(newFolders);
-      }
     }
+  }
+
+  Future<void> _removeDefaultFolder(
+    BuildContext context,
+    WidgetRef ref,
+    ConfigService configService,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: const Text('确定要移除默认文件夹吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await configService.saveDefaultFolder(null);
+    }
+  }
+}
   }
 
   Future<void> _removeFolder(
