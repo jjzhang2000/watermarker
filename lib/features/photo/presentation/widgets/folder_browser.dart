@@ -285,7 +285,6 @@ class _FolderBrowserState extends ConsumerState<FolderBrowser> {
     final isExpanded = expandedFolders.contains(folderPath);
     final isSelected = selectedFolder == folderPath;
 
-    final directory = Directory(folderPath);
     final folderName = folderPath.split(Platform.pathSeparator).last;
     final subFolders = getSubFolders(folderPath);
     final hasSubFolders = subFolders.isNotEmpty;

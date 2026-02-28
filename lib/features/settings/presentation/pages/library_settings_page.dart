@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:photo_watermarker/features/photo/presentation/widgets/folder_browser.dart';
-import 'package:photo_watermarker/core/services/config_service.dart';
 
 class LibrarySettingsPage extends ConsumerWidget {
   const LibrarySettingsPage({super.key});
