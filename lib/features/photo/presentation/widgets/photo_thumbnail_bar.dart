@@ -70,7 +70,7 @@ class _PhotoThumbnailBarState extends ConsumerState<PhotoThumbnailBar> {
     }
 
     return Container(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       child: KeyboardListener(
         focusNode: _focusNode,
         onKeyEvent: _handleKeyEvent,
@@ -105,7 +105,7 @@ class _PhotoThumbnailBarState extends ConsumerState<PhotoThumbnailBar> {
 
   Widget _buildEmptyState(BuildContext context) {
     return Container(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       child: Center(
         child: Text(
           '请先选择包含照片的文件夹',
