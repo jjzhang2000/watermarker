@@ -23,7 +23,7 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       body: Row(
         children: [
-          const SizedBox(width: 200, child: FolderBrowser()),
+          const SizedBox(width: 250, child: FolderBrowser()),
           Expanded(
             child: Column(
               children: [
