@@ -80,7 +80,6 @@ class GeocodingService {
 
         if (response.statusCode == 200) {
           final data = json.decode(body);
-          final city = data['city'] as String?;
           final locality = data['locality'] as String?;
           final countryName = data['countryName'] as String?;
           final principalSubdivision = data['principalSubdivision'] as String?;
