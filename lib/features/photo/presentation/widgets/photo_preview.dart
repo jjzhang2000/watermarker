@@ -300,9 +300,18 @@ class ExifInfoPanel extends ConsumerWidget {
       String locationName = '';
       final lat = _parseGpsCoordinate(gpsLatitude);
       final lng = _parseGpsCoordinate(gpsLongitude);
-      if (lat != null && lng != null) {
+
+      final latValue = lat != null && latRef == 'S' ? -lat : lat;
+      final lngValue = lng != null && lngRef == 'W' ? -lng : lng;
+
+      debugPrint(
+        'GPS: lat=$latValue, lng=$lngValue (raw: $gpsLatitude, $gpsLongitude, ref: $gpsLatitudeRef, $gpsLongitudeRef)',
+      );
+      if (latValue != null && lngValue != null) {
         final geocodingService = GeocodingService();
-        locationName = await geocodingService.reverseGeocode(lat, lng) ?? '';
+        locationName =
+            await geocodingService.reverseGeocode(latValue, lngValue) ?? '';
+        debugPrint('Location name: $locationName');
       }
 
       return PhotoExifData(

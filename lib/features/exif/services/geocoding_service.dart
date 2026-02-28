@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 
 class GeocodingService {
   static final GeocodingService _instance = GeocodingService._internal();
@@ -8,6 +9,8 @@ class GeocodingService {
 
   Future<String?> reverseGeocode(double latitude, double longitude) async {
     try {
+      debugPrint('Geocoding: lat=$latitude, lon=$longitude');
+      
       final url = Uri.parse(
         'https://nominatim.openstreetmap.org/reverse?format=json&lat=$latitude&lon=$longitude&zoom=14&addressdetails=1',
       );
@@ -20,19 +23,27 @@ class GeocodingService {
         },
       );
 
+      debugPrint('Geocoding response: ${response.statusCode}');
+      debugPrint('Geocoding body: ${response.body}');
+
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final address = data['address'] as Map<String, dynamic>?;
         final displayName = data['display_name'] as String?;
 
         if (address != null) {
-          return _formatAddress(address);
+          final result = _formatAddress(address);
+          debugPrint('Geocoding result: $result');
+          return result;
         } else if (displayName != null) {
-          return _shortenDisplayName(displayName);
+          final result = _shortenDisplayName(displayName);
+          debugPrint('Geocoding result: $result');
+          return result;
         }
       }
       return null;
     } catch (e) {
+      debugPrint('Geocoding error: $e');
       return null;
     }
   }
