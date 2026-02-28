@@ -288,12 +288,13 @@ class ExifInfoPanel extends ConsumerWidget {
       debugPrint(
         'GPS: lat=$latValue, lng=$lngValue (raw: $gpsLatitude, $gpsLongitude, ref: $gpsLatitudeRef, $gpsLongitudeRef)',
       );
-      if (latValue != null && lngValue != null) {
-        final geocodingService = GeocodingService();
-        locationName =
-            await geocodingService.reverseGeocode(latValue, lngValue) ?? '';
-        debugPrint('Location name: $locationName');
-      }
+      // TODO: 反向地理编码服务响应较慢，暂时禁用
+      // if (latValue != null && lngValue != null) {
+      //   final geocodingService = GeocodingService();
+      //   locationName =
+      //       await geocodingService.reverseGeocode(latValue, lngValue) ?? '';
+      //   debugPrint('Location name: $locationName');
+      // }
 
       return PhotoExifData(
         make: make,
