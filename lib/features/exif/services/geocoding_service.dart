@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 class GeocodingService {
@@ -8,44 +8,106 @@ class GeocodingService {
   GeocodingService._internal();
 
   Future<String?> reverseGeocode(double latitude, double longitude) async {
+    debugPrint('Geocoding: lat=$latitude, lon=$longitude');
+    
+    // Try OpenStreetMap first
+    final osmResult = await _tryOpenStreetMap(latitude, longitude);
+    if (osmResult != null) return osmResult;
+    
+    // Fallback: try BigDataCloud
+    final bdcResult = await _tryBigDataCloud(latitude, longitude);
+    if (bdcResult != null) return bdcResult;
+    
+    return null;
+  }
+
+  Future<String?> _tryOpenStreetMap(double latitude, double longitude) async {
     try {
-      debugPrint('Geocoding: lat=$latitude, lon=$longitude');
-      
       final url = Uri.parse(
         'https://nominatim.openstreetmap.org/reverse?format=json&lat=$latitude&lon=$longitude&zoom=14&addressdetails=1',
       );
 
-      final response = await http.get(
-        url,
-        headers: {
-          'User-Agent': 'PhotoWatermarker/1.0',
-          'Accept': 'application/json',
-        },
+      final httpClient = HttpClient();
+      try {
+        final request = await httpClient.getUrl(url);
+        request.headers.set('User-Agent', 'PhotoWatermarker/1.0');
+        request.headers.set('Accept', 'application/json');
+        
+        final response = await request.close().timeout(const Duration(seconds: 10));
+        final body = await response.transform(utf8.decoder).join();
+
+        debugPrint('OSM response: ${response.statusCode}');
+
+        if (response.statusCode == 200) {
+          final data = json.decode(body);
+          final address = data['address'] as Map<String, dynamic>?;
+          final displayName = data['display_name'] as String?;
+
+          if (address != null) {
+            return _formatAddress(address);
+          } else if (displayName != null) {
+            return _shortenDisplayName(displayName);
+          }
+        }
+      } finally {
+        httpClient.close();
+      }
+    } on HandshakeException catch (e) {
+      debugPrint('OSM SSL error: $e');
+    } on SocketException catch (e) {
+      debugPrint('OSM network error: $e');
+    } catch (e) {
+      debugPrint('OSM error: $e');
+    }
+    return null;
+  }
+
+  Future<String?> _tryBigDataCloud(double latitude, double longitude) async {
+    try {
+      final url = Uri.parse(
+        'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=$latitude&longitude=$longitude&localityLanguage=zh',
       );
 
-      debugPrint('Geocoding response: ${response.statusCode}');
-      debugPrint('Geocoding body: ${response.body}');
+      final httpClient = HttpClient();
+      try {
+        final request = await httpClient.getUrl(url);
+        request.headers.set('Accept', 'application/json');
+        
+        final response = await request.close().timeout(const Duration(seconds: 10));
+        final body = await response.transform(utf8.decoder).join();
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final address = data['address'] as Map<String, dynamic>?;
-        final displayName = data['display_name'] as String?;
+        debugPrint('BigDataCloud response: ${response.statusCode}');
 
-        if (address != null) {
-          final result = _formatAddress(address);
-          debugPrint('Geocoding result: $result');
-          return result;
-        } else if (displayName != null) {
-          final result = _shortenDisplayName(displayName);
-          debugPrint('Geocoding result: $result');
-          return result;
+        if (response.statusCode == 200) {
+          final data = json.decode(body);
+          final city = data['city'] as String?;
+          final locality = data['locality'] as String?;
+          final countryName = data['countryName'] as String?;
+          final principalSubdivision = data['principalSubdivision'] as String?;
+
+          final parts = <String>[];
+          if (locality != null && locality.isNotEmpty) parts.add(locality);
+          if (city != null && city.isNotEmpty && city != locality) parts.add(city);
+          if (principalSubdivision != null && principalSubdivision.isNotEmpty) {
+            parts.add(principalSubdivision);
+          }
+          if (countryName != null && countryName.isNotEmpty) parts.add(countryName);
+
+          if (parts.isNotEmpty) {
+            return parts.join(', ');
+          }
         }
+      } finally {
+        httpClient.close();
       }
-      return null;
+    } on HandshakeException catch (e) {
+      debugPrint('BigDataCloud SSL error: $e');
+    } on SocketException catch (e) {
+      debugPrint('BigDataCloud network error: $e');
     } catch (e) {
-      debugPrint('Geocoding error: $e');
-      return null;
+      debugPrint('BigDataCloud error: $e');
     }
+    return null;
   }
 
   String _formatAddress(Map<String, dynamic> address) {
