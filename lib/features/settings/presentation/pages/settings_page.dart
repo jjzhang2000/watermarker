@@ -17,6 +17,14 @@ class SettingsPage extends StatelessWidget {
       body: ListView(
         children: [
           ListTile(
+            leading: const Icon(Icons.photo_library),
+            title: const Text('图片库'),
+            subtitle: const Text('管理图片文件夹'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.go('/settings/library'),
+          ),
+          const Divider(),
+          ListTile(
             leading: const Icon(Icons.palette),
             title: const Text('主题'),
             subtitle: const Text('跟随系统'),
