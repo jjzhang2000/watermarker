@@ -23,13 +23,20 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       body: Row(
         children: [
-          SizedBox(width: 250, child: const FolderBrowser()),
+          const SizedBox(width: 250, child: FolderBrowser()),
           Expanded(
             child: Column(
               children: [
-                SizedBox(height: 120, child: const PhotoThumbnailBar()),
-                const Expanded(child: PhotoPreview()),
-                SizedBox(height: 64, child: const ActionBar()),
+                const SizedBox(height: 120, child: PhotoThumbnailBar()),
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Expanded(flex: 3, child: PhotoPreview()),
+                      const SizedBox(width: 200, child: ExifInfoPanel()),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 64, child: ActionBar()),
               ],
             ),
           ),

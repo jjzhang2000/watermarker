@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:exif/exif.dart';
 import 'package:photo_watermarker/features/photo/presentation/widgets/folder_browser.dart';
+import 'package:photo_watermarker/features/exif/data/exif_data.dart';
 
 class PhotoPreview extends ConsumerWidget {
   const PhotoPreview({super.key});
@@ -112,5 +114,190 @@ class PhotoPreview extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+class ExifInfoPanel extends ConsumerWidget {
+  const ExifInfoPanel({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photos = ref.watch(photosInFolderProvider);
+    final selectedIndex = ref.watch(selectedPhotoIndexProvider);
+
+    if (selectedIndex < 0 || selectedIndex >= photos.length) {
+      return _buildEmptyState(context);
+    }
+
+    final photo = photos[selectedIndex];
+
+    return Container(
+      color: Theme.of(context).colorScheme.surface,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'EXIF 信息',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: Theme.of(context).colorScheme.outline,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: FutureBuilder<PhotoExifData>(
+              future: _loadExifData(photo.path),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: SizedBox.shrink());
+                }
+                if (snapshot.hasData) {
+                  return _buildExifContent(context, snapshot.data!);
+                }
+                return _buildEmptyState(context);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return Center(
+      child: Text(
+        '无EXIF信息',
+        style: TextStyle(color: Theme.of(context).colorScheme.outline),
+      ),
+    );
+  }
+
+  Widget _buildExifContent(BuildContext context, PhotoExifData data) {
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          if (data.make.isNotEmpty) _buildExifItem(context, '品牌', data.make),
+          if (data.model.isNotEmpty) _buildExifItem(context, '型号', data.model),
+          if (data.dateTime.isNotEmpty)
+            _buildExifItem(context, '拍摄时间', data.dateTime),
+          if (data.gpsLatitude.isNotEmpty)
+            _buildExifItem(context, '纬度', data.gpsLatitude),
+          if (data.gpsLongitude.isNotEmpty)
+            _buildExifItem(context, '经度', data.gpsLongitude),
+          if (data.aperture.isNotEmpty)
+            _buildExifItem(context, '光圈', data.aperture),
+          if (data.exposureTime.isNotEmpty)
+            _buildExifItem(context, '快门', data.exposureTime),
+          if (data.iso.isNotEmpty) _buildExifItem(context, 'ISO', data.iso),
+          if (data.focalLength.isNotEmpty)
+            _buildExifItem(context, '焦距', data.focalLength),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExifItem(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 70,
+            child: Text(
+              label,
+              textAlign: TextAlign.right,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.outline,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            ':',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.outline,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(value, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<PhotoExifData> _loadExifData(String path) async {
+    try {
+      final file = File(path);
+      final bytes = await file.readAsBytes();
+      final data = await readExifFromBytes(bytes);
+
+      if (data.isEmpty) {
+        return PhotoExifData.empty();
+      }
+
+      String make = '';
+      String model = '';
+      String dateTime = '';
+      String gpsLatitude = '';
+      String gpsLongitude = '';
+      String aperture = '';
+      String exposureTime = '';
+      String focalLength = '';
+      String iso = '';
+      int orientation = 1;
+
+      if (data.containsKey('Image Make')) {
+        make = data['Image Make']!.printable;
+      }
+      if (data.containsKey('Image Model')) {
+        model = data['Image Model']!.printable;
+      }
+      if (data.containsKey('EXIF DateTimeOriginal')) {
+        dateTime = data['EXIF DateTimeOriginal']!.printable;
+      }
+      if (data.containsKey('GPS GPSLatitude')) {
+        gpsLatitude = _formatGps(data['GPS GPSLatitude']!.printable);
+      }
+      if (data.containsKey('GPS GPSLongitude')) {
+        gpsLongitude = _formatGps(data['GPS GPSLongitude']!.printable);
+      }
+      if (data.containsKey('EXIF FNumber')) {
+        aperture = 'f/${data['EXIF FNumber']!.printable}';
+      }
+      if (data.containsKey('EXIF ExposureTime')) {
+        exposureTime = data['EXIF ExposureTime']!.printable;
+      }
+      if (data.containsKey('EXIF FocalLength')) {
+        focalLength = data['EXIF FocalLength']!.printable;
+      }
+      if (data.containsKey('EXIF ISOSpeedRatings')) {
+        iso = data['EXIF ISOSpeedRatings']!.printable;
+      }
+      if (data.containsKey('Image Orientation')) {
+        orientation = data['Image Orientation']!.values.firstAsInt();
+      }
+
+      return PhotoExifData(
+        make: make,
+        model: model,
+        dateTime: dateTime,
+        gpsLatitude: gpsLatitude,
+        gpsLongitude: gpsLongitude,
+        aperture: aperture,
+        exposureTime: exposureTime,
+        focalLength: focalLength,
+        iso: iso,
+        orientation: orientation,
+      );
+    } catch (e) {
+      return PhotoExifData.empty();
+    }
+  }
+
+  String _formatGps(String gps) {
+    return gps.replaceAll('[', '').replaceAll(']', '');
   }
 }
