@@ -5,7 +5,7 @@ import 'package:exif/exif.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_watermarker/features/photo/presentation/widgets/folder_browser.dart';
 import 'package:photo_watermarker/features/exif/data/exif_data.dart';
-import 'package:photo_watermarker/features/exif/services/geocoding_service.dart';
+// import 'package:photo_watermarker/features/exif/services/geocoding_service.dart';
 
 class PhotoPreview extends ConsumerWidget {
   const PhotoPreview({super.key});
