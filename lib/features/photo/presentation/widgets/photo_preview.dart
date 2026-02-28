@@ -5,6 +5,7 @@ import 'package:exif/exif.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_watermarker/features/photo/presentation/widgets/folder_browser.dart';
 import 'package:photo_watermarker/features/exif/data/exif_data.dart';
+import 'package:photo_watermarker/features/exif/services/geocoding_service.dart';
 
 class PhotoPreview extends ConsumerWidget {
   const PhotoPreview({super.key});
@@ -174,7 +175,7 @@ class ExifInfoPanel extends ConsumerWidget {
           _buildExifItem(context, '尺寸', data.dimensions),
         if (data.dateTime.isNotEmpty)
           _buildExifItem(context, '拍摄时间', data.dateTime),
-        if (data.gpsLatitude.isNotEmpty || data.gpsLongitude.isNotEmpty)
+        if (data.gpsLatitude.isNotEmpty || data.gpsLongitude.isNotEmpty) ...[
           _buildExifItem(
             context,
             '拍摄地点',
@@ -185,6 +186,9 @@ class ExifInfoPanel extends ConsumerWidget {
               data.gpsLongitudeRef,
             ),
           ),
+          if (data.locationName.isNotEmpty)
+            _buildExifItem(context, '', data.locationName),
+        ],
         if (data.aperture.isNotEmpty)
           _buildExifItem(context, '光圈', data.aperture),
         if (data.exposureTime.isNotEmpty)
@@ -293,6 +297,14 @@ class ExifInfoPanel extends ConsumerWidget {
         orientation = data['Image Orientation']!.values.firstAsInt();
       }
 
+      String locationName = '';
+      final lat = _parseGpsCoordinate(gpsLatitude);
+      final lng = _parseGpsCoordinate(gpsLongitude);
+      if (lat != null && lng != null) {
+        final geocodingService = GeocodingService();
+        locationName = await geocodingService.reverseGeocode(lat, lng) ?? '';
+      }
+
       return PhotoExifData(
         make: make,
         model: model,
@@ -301,6 +313,7 @@ class ExifInfoPanel extends ConsumerWidget {
         gpsLongitude: gpsLongitude,
         gpsLatitudeRef: gpsLatitudeRef,
         gpsLongitudeRef: gpsLongitudeRef,
+        locationName: locationName,
         aperture: aperture,
         exposureTime: exposureTime,
         focalLength: focalLength,
