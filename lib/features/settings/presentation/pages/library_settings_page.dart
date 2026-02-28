@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:go_router/go_router.dart';
 import 'package:photo_watermarker/features/photo/presentation/widgets/folder_browser.dart';
 
 class LibrarySettingsPage extends ConsumerWidget {
@@ -14,6 +15,10 @@ class LibrarySettingsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('图片库'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.go('/settings'),
+        ),
       ),
       body: Column(
         children: [
