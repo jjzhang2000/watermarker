@@ -134,37 +134,30 @@ class ExifInfoPanel extends ConsumerWidget {
     return Container(
       color: Theme.of(context).colorScheme.surface,
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'EXIF 信息',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: Theme.of(context).colorScheme.outline,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: FutureBuilder<PhotoExifData>(
-              future: _loadExifData(photo.path),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: SizedBox.shrink());
-                }
-                if (snapshot.hasData) {
-                  return _buildExifContent(context, snapshot.data!);
-                }
-                return _buildEmptyState(context);
-              },
-            ),
-          ),
-        ],
+      child: FutureBuilder<PhotoExifData>(
+        future: _loadExifData(photo.path),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox.shrink();
+          }
+          if (snapshot.hasData) {
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildExifContent(context, snapshot.data!),
+              ],
+            );
+          }
+          return _buildEmptyState(context);
+        },
       ),
     );
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    return Center(
+    return Align(
+      alignment: Alignment.bottomCenter,
       child: Text(
         '无EXIF信息',
         style: TextStyle(color: Theme.of(context).colorScheme.outline),
@@ -173,10 +166,10 @@ class ExifInfoPanel extends ConsumerWidget {
   }
 
   Widget _buildExifContent(BuildContext context, PhotoExifData data) {
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          if (data.make.isNotEmpty) _buildExifItem(context, '品牌', data.make),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (data.make.isNotEmpty) _buildExifItem(context, '品牌', data.make),
           if (data.model.isNotEmpty) _buildExifItem(context, '型号', data.model),
           if (data.dateTime.isNotEmpty)
             _buildExifItem(context, '拍摄时间', data.dateTime),
@@ -198,30 +191,26 @@ class ExifInfoPanel extends ConsumerWidget {
 
   Widget _buildExifItem(BuildContext context, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 70,
+            width: 60,
             child: Text(
               label,
               textAlign: TextAlign.right,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            ':',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.outline,
-            ),
-          ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           Expanded(
-            child: Text(value, style: Theme.of(context).textTheme.bodySmall),
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
         ],
       ),
