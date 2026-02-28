@@ -178,7 +178,12 @@ class ExifInfoPanel extends ConsumerWidget {
           _buildExifItem(
             context,
             '拍摄地点',
-            _formatLocation(data.gpsLatitude, data.gpsLongitude),
+            _formatLocation(
+              data.gpsLatitude,
+              data.gpsLongitude,
+              data.gpsLatitudeRef,
+              data.gpsLongitudeRef,
+            ),
           ),
         if (data.aperture.isNotEmpty)
           _buildExifItem(context, '光圈', data.aperture),
@@ -231,6 +236,8 @@ class ExifInfoPanel extends ConsumerWidget {
       String dateTime = '';
       String gpsLatitude = '';
       String gpsLongitude = '';
+      String gpsLatitudeRef = '';
+      String gpsLongitudeRef = '';
       String aperture = '';
       String exposureTime = '';
       String focalLength = '';
@@ -257,6 +264,12 @@ class ExifInfoPanel extends ConsumerWidget {
       }
       if (data.containsKey('GPS GPSLongitude')) {
         gpsLongitude = _formatGps(data['GPS GPSLongitude']!.printable);
+      }
+      if (data.containsKey('GPS GPSLatitudeRef')) {
+        gpsLatitudeRef = data['GPS GPSLatitudeRef']!.printable;
+      }
+      if (data.containsKey('GPS GPSLongitudeRef')) {
+        gpsLongitudeRef = data['GPS GPSLongitudeRef']!.printable;
       }
       if (data.containsKey('EXIF FNumber')) {
         aperture = _formatAperture(data['EXIF FNumber']!.printable);
@@ -286,6 +299,8 @@ class ExifInfoPanel extends ConsumerWidget {
         dateTime: dateTime,
         gpsLatitude: gpsLatitude,
         gpsLongitude: gpsLongitude,
+        gpsLatitudeRef: gpsLatitudeRef,
+        gpsLongitudeRef: gpsLongitudeRef,
         aperture: aperture,
         exposureTime: exposureTime,
         focalLength: focalLength,
@@ -302,7 +317,12 @@ class ExifInfoPanel extends ConsumerWidget {
     return gps.replaceAll('[', '').replaceAll(']', '');
   }
 
-  String _formatLocation(String latitude, String longitude) {
+  String _formatLocation(
+    String latitude,
+    String longitude,
+    String latRef,
+    String lngRef,
+  ) {
     final lat = _parseGpsCoordinate(latitude);
     final lng = _parseGpsCoordinate(longitude);
 
@@ -310,8 +330,8 @@ class ExifInfoPanel extends ConsumerWidget {
       return '未知';
     }
 
-    final latStr = lat != null ? _formatCoordinate(lat, true) : '?';
-    final lngStr = lng != null ? _formatCoordinate(lng, false) : '?';
+    final latStr = lat != null ? _formatCoordinate(lat, latRef, true) : '?';
+    final lngStr = lng != null ? _formatCoordinate(lng, lngRef, false) : '?';
 
     return '$latStr, $lngStr';
   }
@@ -322,24 +342,24 @@ class ExifInfoPanel extends ConsumerWidget {
     try {
       final parts = value.split(',');
       if (parts.length >= 3) {
-        final degrees = double.tryParse(parts[0].trim());
-        final minutes = double.tryParse(parts[1].trim());
-        final seconds = double.tryParse(parts[2].trim());
+        final degrees = _parseFraction(parts[0].trim());
+        final minutes = _parseFraction(parts[1].trim());
+        final seconds = _parseFraction(parts[2].trim());
 
         if (degrees != null && minutes != null && seconds != null) {
           return degrees + minutes / 60 + seconds / 3600;
         }
       }
-      return double.tryParse(value);
+      return _parseFraction(value);
     } catch (e) {
       return null;
     }
   }
 
-  String _formatCoordinate(double value, bool isLatitude) {
-    final direction = isLatitude
-        ? (value >= 0 ? 'N' : 'S')
-        : (value >= 0 ? 'E' : 'W');
+  String _formatCoordinate(double value, String ref, bool isLatitude) {
+    final direction = ref.isNotEmpty
+        ? ref
+        : (isLatitude ? (value >= 0 ? 'N' : 'S') : (value >= 0 ? 'E' : 'W'));
     final absValue = value.abs();
     final degrees = absValue.floor();
     final minutes = ((absValue - degrees) * 60).floor();

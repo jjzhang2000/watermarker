@@ -4,6 +4,8 @@ class PhotoExifData {
   final String dateTime;
   final String gpsLatitude;
   final String gpsLongitude;
+  final String gpsLatitudeRef;
+  final String gpsLongitudeRef;
   final String aperture;
   final String exposureTime;
   final String focalLength;
@@ -17,6 +19,8 @@ class PhotoExifData {
     this.dateTime = '',
     this.gpsLatitude = '',
     this.gpsLongitude = '',
+    this.gpsLatitudeRef = '',
+    this.gpsLongitudeRef = '',
     this.aperture = '',
     this.exposureTime = '',
     this.focalLength = '',
