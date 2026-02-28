@@ -87,11 +87,17 @@ class GeocodingService {
 
           final parts = <String>[];
           if (locality != null && locality.isNotEmpty) parts.add(locality);
-          if (city != null && city.isNotEmpty && city != locality) parts.add(city);
-          if (principalSubdivision != null && principalSubdivision.isNotEmpty) {
+          if (principalSubdivision != null && principalSubdivision.isNotEmpty &&
+              !parts.contains(principalSubdivision)) {
             parts.add(principalSubdivision);
           }
-          if (countryName != null && countryName.isNotEmpty) parts.add(countryName);
+          if (countryName != null && countryName.isNotEmpty) {
+            if (countryName == '中华人民共和国' || countryName == '中華人民共和國') {
+              parts.add('中国');
+            } else {
+              parts.add(countryName);
+            }
+          }
 
           if (parts.isNotEmpty) {
             return parts.join(', ');
