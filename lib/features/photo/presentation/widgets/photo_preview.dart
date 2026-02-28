@@ -170,22 +170,21 @@ class ExifInfoPanel extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (data.make.isNotEmpty) _buildExifItem(context, '品牌', data.make),
-          if (data.model.isNotEmpty) _buildExifItem(context, '型号', data.model),
-          if (data.dateTime.isNotEmpty)
-            _buildExifItem(context, '拍摄时间', data.dateTime),
-          if (data.gpsLatitude.isNotEmpty)
-            _buildExifItem(context, '纬度', data.gpsLatitude),
-          if (data.gpsLongitude.isNotEmpty)
-            _buildExifItem(context, '经度', data.gpsLongitude),
-          if (data.aperture.isNotEmpty)
-            _buildExifItem(context, '光圈', data.aperture),
-          if (data.exposureTime.isNotEmpty)
-            _buildExifItem(context, '快门', data.exposureTime),
-          if (data.iso.isNotEmpty) _buildExifItem(context, 'ISO', data.iso),
-          if (data.focalLength.isNotEmpty)
-            _buildExifItem(context, '焦距', data.focalLength),
-        ],
-      ),
+        if (data.model.isNotEmpty) _buildExifItem(context, '型号', data.model),
+        if (data.dateTime.isNotEmpty)
+          _buildExifItem(context, '拍摄时间', data.dateTime),
+        if (data.gpsLatitude.isNotEmpty)
+          _buildExifItem(context, '纬度', data.gpsLatitude),
+        if (data.gpsLongitude.isNotEmpty)
+          _buildExifItem(context, '经度', data.gpsLongitude),
+        if (data.aperture.isNotEmpty)
+          _buildExifItem(context, '光圈', data.aperture),
+        if (data.exposureTime.isNotEmpty)
+          _buildExifItem(context, '快门', data.exposureTime),
+        if (data.iso.isNotEmpty) _buildExifItem(context, 'ISO', data.iso),
+        if (data.focalLength.isNotEmpty)
+          _buildExifItem(context, '焦距', data.focalLength),
+      ],
     );
   }
 
