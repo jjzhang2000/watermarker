@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:exif/exif.dart';
+import 'package:image/image.dart' as img;
 import 'package:photo_watermarker/features/photo/presentation/widgets/folder_browser.dart';
 import 'package:photo_watermarker/features/exif/data/exif_data.dart';
 
@@ -169,6 +170,8 @@ class ExifInfoPanel extends ConsumerWidget {
       children: [
         if (data.make.isNotEmpty) _buildExifItem(context, '品牌', data.make),
         if (data.model.isNotEmpty) _buildExifItem(context, '型号', data.model),
+        if (data.dimensions.isNotEmpty)
+          _buildExifItem(context, '尺寸', data.dimensions),
         if (data.dateTime.isNotEmpty)
           _buildExifItem(context, '拍摄时间', data.dateTime),
         if (data.gpsLatitude.isNotEmpty)
@@ -230,7 +233,13 @@ class ExifInfoPanel extends ConsumerWidget {
       String exposureTime = '';
       String focalLength = '';
       String iso = '';
+      String dimensions = '';
       int orientation = 1;
+
+      final decodedImage = img.decodeImage(bytes);
+      if (decodedImage != null) {
+        dimensions = '${decodedImage.width}x${decodedImage.height}';
+      }
 
       if (data.containsKey('Image Make')) {
         make = data['Image Make']!.printable;
@@ -280,6 +289,7 @@ class ExifInfoPanel extends ConsumerWidget {
         focalLength: focalLength,
         iso: iso,
         orientation: orientation,
+        dimensions: dimensions,
       );
     } catch (e) {
       return PhotoExifData.empty();

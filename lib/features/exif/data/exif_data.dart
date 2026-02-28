@@ -9,6 +9,7 @@ class PhotoExifData {
   final String focalLength;
   final String iso;
   final int orientation;
+  final String dimensions;
 
   PhotoExifData({
     this.make = '',
@@ -21,6 +22,7 @@ class PhotoExifData {
     this.focalLength = '',
     this.iso = '',
     this.orientation = 1,
+    this.dimensions = '',
   });
 
   factory PhotoExifData.empty() {
